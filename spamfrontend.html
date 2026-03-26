@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMS Spam Detector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-image: url("bkg.jpg");
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border: 1px solid #333;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            background: linear-gradient(135deg, #00d4ff 0%, #7b2ff7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #888;
+            font-size: 1.1em;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-top: 10px;
+            border: 1px solid;
+        }
+
+        .status-badge.online {
+            background: rgba(76, 175, 80, 0.1);
+            color: #4caf50;
+            border-color: #4caf50;
+        }
+
+        .status-badge.offline {
+            background: rgba(244, 67, 54, 0.1);
+            color: #f44336;
+            border-color: #f44336;
+        }
+
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #1f1f1f 0%, #141414 100%);
+            border: 1px solid #333;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .stat-card:hover {
+            border-color: #00d4ff;
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.2);
+        }
+
+        .stat-card h3 {
+            font-size: 2em;
+            margin-bottom: 5px;
+            background: linear-gradient(135deg, #00d4ff 0%, #7b2ff7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-card p {
+            font-size: 0.9em;
+            color: #888;
+        }
+
+        .input-section {
+            margin-bottom: 30px;
+        }
+
+        .input-section label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #ccc;
+            font-size: 1.1em;
+        }
+
+        .message-input {
+            width: 100%;
+            min-height: 120px;
+            padding: 15px;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 10px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: all 0.3s;
+            color: #fff;
+        }
+
+        .message-input::placeholder {
+            color: #666;
+        }
+
+        .message-input:focus {
+            outline: none;
+            border-color: #00d4ff;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d4ff 0%, #7b2ff7 100%);
+            color: white;
+            border: 1px solid transparent;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.4);
+        }
+
+        .btn-secondary {
+            background: #1a1a1a;
+            color: #ccc;
+            border: 1px solid #333;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #252525;
+            border-color: #444;
+        }
+
+        .loader {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .result-container {
+            display: none;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            animation: slideIn 0.5s ease-out;
+            background: #1a1a1a;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .result-container.spam {
+            border: 2px solid #f44336;
+            box-shadow: 0 0 30px rgba(244, 67, 54, 0.3);
+        }
+
+        .result-container.ham {
+            border: 2px solid #4caf50;
+            box-shadow: 0 0 30px rgba(76, 175, 80, 0.3);
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .result-icon {
+            font-size: 3em;
+            margin-right: 15px;
+        }
+
+        .result-text h2 {
+            font-size: 1.8em;
+            margin-bottom: 5px;
+            color: #fff;
+        }
+
+        .result-text p {
+            color: #888;
+            font-size: 1em;
+        }
+
+        .confidence-bar {
+            margin-top: 20px;
+        }
+
+        .confidence-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #ccc;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #0f0f0f;
+            border: 1px solid #333;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 15px;
+            transition: width 0.5s ease-out;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+
+        .progress-fill.spam-bar {
+            background: linear-gradient(90deg, #f44336, #e91e63);
+        }
+
+        .progress-fill.ham-bar {
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+        }
+
+        .examples {
+            margin-top: 30px;
+            padding: 20px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 10px;
+        }
+
+        .examples h3 {
+            color: #ccc;
+            margin-bottom: 15px;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #333;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .footer span {
+            background: linear-gradient(135deg, #00d4ff 0%, #7b2ff7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 600;
+        }
+
+        .example-item {
+            padding: 10px 15px;
+            margin-bottom: 10px;
+            background: #0f0f0f;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 4px solid transparent;
+            color: #aaa;
+            border: 1px solid #252525;
+        }
+
+        .example-item:hover {
+            transform: translateX(5px);
+            background: #1a1a1a;
+            box-shadow: 0 2px 10px rgba(0, 212, 255, 0.2);
+        }
+
+        .example-item.spam-example {
+            border-left-color: #f44336;
+        }
+
+        .example-item.spam-example:hover {
+            border-color: #f44336;
+        }
+
+        .example-item.ham-example {
+            border-left-color: #4caf50;
+        }
+
+        .example-item.ham-example:hover {
+            border-color: #4caf50;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+
+        .tag.spam {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+            border: 1px solid #f44336;
+        }
+
+        .tag.ham {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+            border: 1px solid #4caf50;
+        }
+
+        .error-message {
+            background: rgba(244, 67, 54, 0.1);
+            color: #f44336;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+            border: 1px solid #f44336;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .stats-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📱 SMS Spam Detector</h1>
+            <p>AI-powered spam detection using Machine Learning</p>
+            <span id="statusBadge" class="status-badge offline">● Connecting...</span>
+        </div>
+
+        <div id="errorMessage" class="error-message"></div>
+
+        <div class="stats-container">
+            <div class="stat-card">
+                <h3 id="totalMessages">0</h3>
+                <p>Messages Checked</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="spamCount">0</h3>
+                <p>Spam Detected</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="hamCount">0</h3>
+                <p>Ham Messages</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="accuracy">--%</h3>
+                <p>Model Accuracy</p>
+            </div>
+        </div>
+
+        <div class="input-section">
+            <label for="messageInput">Enter your SMS message:</label>
+            <textarea 
+                id="messageInput" 
+                class="message-input" 
+                placeholder="Type or paste your SMS message here..."
+            ></textarea>
+        </div>
+
+        <div class="button-group">
+            <button class="btn btn-primary" id="analyzeBtn" onclick="analyzeMessage()">
+                🔍 Analyze Message
+            </button>
+            <button class="btn btn-secondary" onclick="clearMessage()">
+                🗑️ Clear
+            </button>
+        </div>
+
+        <div id="resultContainer" class="result-container">
+            <div class="result-header">
+                <div class="result-icon" id="resultIcon"></div>
+                <div class="result-text">
+                    <h2 id="resultTitle"></h2>
+                    <p id="resultDescription"></p>
+                </div>
+            </div>
+            <div class="confidence-bar">
+                <div class="confidence-label">
+                    <span>Confidence Level</span>
+                    <span id="confidenceValue"></span>
+                </div>
+                <div class="progress-bar">
+                    <div id="progressFill" class="progress-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="examples">
+            <h3>Try these examples:</h3>
+            <div class="example-item spam-example" onclick="loadExample(this)">
+                <span class="tag spam">SPAM</span>
+                Congratulations! You've won a £1000 cash prize! Call 08001234567 now to claim!
+            </div>
+            <div class="example-item ham-example" onclick="loadExample(this)">
+                <span class="tag ham">HAM</span>
+                Hey, are we still meeting for dinner tonight at 7pm?
+            </div>
+            <div class="example-item spam-example" onclick="loadExample(this)">
+                <span class="tag spam">SPAM</span>
+                URGENT! Your account has been compromised. Click here immediately: bit.ly/xyz123
+            </div>
+            <div class="example-item ham-example" onclick="loadExample(this)">
+                <span class="tag ham">HAM</span>
+                Thanks for the birthday wishes! Let's catch up this weekend.
+            </div>
+            <div class="example-item spam-example" onclick="loadExample(this)">
+                <span class="tag spam">SPAM</span>
+                FREE entry to win an iPhone! Text WIN to 83838 now! Only 150p per msg
+            </div>
+        </div>
+
+        <div class="footer">
+            Developed by <span>Saksham Baranwal</span>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_URL = 'http://localhost:5000';
+        
+        // Statistics
+        let stats = {
+            total: 0,
+            spam: 0,
+            ham: 0
+        };
+
+        // Check server status on load
+        window.addEventListener('load', () => {
+            checkServerHealth();
+            loadModelStats();
+        });
+
+        // Check if server is running
+        async function checkServerHealth() {
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                
+                if (data.status === 'healthy' && data.model_loaded) {
+                    updateStatus(true);
+                } else {
+                    updateStatus(false);
+                    showError('Model not loaded properly');
+                }
+            } catch (error) {
+                updateStatus(false);
+                showError('Cannot connect to server. Make sure Flask server is running on port 5000.');
+            }
+        }
+
+        // Load model statistics
+        async function loadModelStats() {
+            try {
+                const response = await fetch(`${API_URL}/stats`);
+                const data = await response.json();
+                
+                if (data.accuracy) {
+                    document.getElementById('accuracy').textContent = 
+                        `${(data.accuracy * 100).toFixed(1)}%`;
+                }
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        // Update server status badge
+        function updateStatus(isOnline) {
+            const badge = document.getElementById('statusBadge');
+            if (isOnline) {
+                badge.textContent = '● Connected';
+                badge.className = 'status-badge online';
+            } else {
+                badge.textContent = '● Disconnected';
+                badge.className = 'status-badge offline';
+            }
+        }
+
+        // Show error message
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // Analyze message using API
+        async function analyzeMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const message = messageInput.value.trim();
+            const analyzeBtn = document.getElementById('analyzeBtn');
+
+            if (!message) {
+                showError('Please enter a message to analyze!');
+                return;
+            }
+
+            // Show loading state
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<span class="loader"></span> Analyzing...';
+
+            try {
+                const response = await fetch(`${API_URL}/predict`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: message })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Server error');
+                }
+
+                const result = await response.json();
+
+                // Update stats
+                stats.total++;
+                if (result.isSpam) {
+                    stats.spam++;
+                } else {
+                    stats.ham++;
+                }
+                updateStats();
+
+                // Display result
+                displayResult(result);
+
+            } catch (error) {
+                console.error('Error:', error);
+                showError('Failed to analyze message. Make sure the server is running.');
+            } finally {
+                // Reset button
+                analyzeBtn.disabled = false;
+                analyzeBtn.innerHTML = '🔍 Analyze Message';
+            }
+        }
+
+        // Display analysis result
+        function displayResult(result) {
+            const container = document.getElementById('resultContainer');
+            const icon = document.getElementById('resultIcon');
+            const title = document.getElementById('resultTitle');
+            const description = document.getElementById('resultDescription');
+            const confidenceValue = document.getElementById('confidenceValue');
+            const progressFill = document.getElementById('progressFill');
+
+            container.style.display = 'block';
+
+            if (result.isSpam) {
+                container.className = 'result-container spam';
+                icon.textContent = '⚠️';
+                title.textContent = 'SPAM DETECTED!';
+                description.textContent = 'This message appears to be spam. Be cautious!';
+                progressFill.className = 'progress-fill spam-bar';
+            } else {
+                container.className = 'result-container ham';
+                icon.textContent = '✅';
+                title.textContent = 'Legitimate Message';
+                description.textContent = 'This message appears to be safe.';
+                progressFill.className = 'progress-fill ham-bar';
+            }
+
+            const confidencePercent = (result.confidence * 100).toFixed(1);
+            confidenceValue.textContent = `${confidencePercent}%`;
+            progressFill.style.width = `${confidencePercent}%`;
+            progressFill.textContent = `${confidencePercent}%`;
+
+            // Scroll to result
+            container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // Clear message input
+        function clearMessage() {
+            document.getElementById('messageInput').value = '';
+            document.getElementById('resultContainer').style.display = 'none';
+        }
+
+        // Load example message
+        function loadExample(element) {
+            const text = element.textContent;
+            const message = text.replace(/SPAM|HAM/g, '').trim();
+            document.getElementById('messageInput').value = message;
+            
+            // Auto-analyze
+            setTimeout(() => analyzeMessage(), 300);
+        }
+
+        // Update statistics display
+        function updateStats() {
+            document.getElementById('totalMessages').textContent = stats.total;
+            document.getElementById('spamCount').textContent = stats.spam;
+            document.getElementById('hamCount').textContent = stats.ham;
+        }
+
+        // Allow Enter key to submit (with Shift+Enter for new line)
+        document.getElementById('messageInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                analyzeMessage();
+            }
+        });
+    </script>
+</body>
+</html>
